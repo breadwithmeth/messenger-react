@@ -19,9 +19,11 @@ import { Modal } from '../../shared/ui/Modal/Modal';
 import type { PresenceResponse, PresenceStatus } from '../../shared/ui/PresenceTimeline/PresenceTimeline';
 import { chatsApi } from '../../features/chats/api/chatsApi';
 import { clientsApi } from '../../features/clients/api/clientsApi';
+import { organizationPhonesApi } from '../../features/organization-phones/api/organizationPhonesApi';
+import type { OrganizationPhone as OrgPhoneOption } from '../../features/organization-phones/model/types';
 import { aiApi } from '../../features/ai/api/aiApi';
 import { ticketsApi } from '../../features/tickets/api/ticketsApi';
-import { Chat, ChatPriority, Message } from '../../features/chats/model/types';
+import { Chat, ChatPriority, ChatChannel, Message } from '../../features/chats/model/types';
 import { ClientComment } from '../../features/clients/model/types';
 import type { Ticket, TicketPriority, TicketStatus } from '../../features/tickets/model/types';
 import { NetworkError } from '../../shared/api/types';
@@ -126,6 +128,7 @@ const extractPhoneFromJid = (jid: string | null) => {
 const formatChannelLabel = (channel: Chat['channel']) => {
   if (channel === 'whatsapp') return 'WhatsApp';
   if (channel === 'telegram') return 'Telegram';
+  if (channel === 'website') return 'Сайт';
   return channel;
 };
 
@@ -384,7 +387,9 @@ export function ChatsPage() {
   const [searchText, setSearchText] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [searchType, setSearchType] = useState<'all' | 'message' | 'phone'>('all');
-  const [channelFilter, setChannelFilter] = useState<'' | 'whatsapp' | 'telegram'>('');
+  const [channelFilter, setChannelFilter] = useState<'' | ChatChannel>('');
+  const [phoneFilter, setPhoneFilter] = useState<number | ''>('');
+  const [orgPhones, setOrgPhones] = useState<OrgPhoneOption[]>([]);
   const [priorityFilter, setPriorityFilter] = useState<'' | ChatPriority>('');
   const [hrFilter, setHrFilter] = useState<ChatHrFilter>('all');
   const [sortBy, setSortBy] = useState<
@@ -934,6 +939,10 @@ export function ChatsPage() {
       result = result.filter((c) => c.channel === channelFilter);
     }
 
+    if (phoneFilter) {
+      result = result.filter((c) => c.organizationPhone?.id === phoneFilter);
+    }
+
     if (canSeeHrChats) {
       if (hrFilter === 'hr') {
         result = result.filter((c) => c.isHr === true);
@@ -943,7 +952,7 @@ export function ChatsPage() {
     }
 
     return result;
-  }, [activeFilter, canSeeHrChats, channelFilter, deferredChats, hrFilter, priorityFilter, user]);
+  }, [activeFilter, canSeeHrChats, channelFilter, deferredChats, hrFilter, phoneFilter, priorityFilter, user]);
 
   const filteredChats = useMemo(() => getFilteredChats(), [getFilteredChats]);
   const chatItemEstimatedHeight = CHAT_ITEM_ESTIMATED_HEIGHT_BY_DENSITY[densityMode];
@@ -1320,6 +1329,13 @@ export function ChatsPage() {
   });
   const [isFormatBarOpen, setIsFormatBarOpen] = useState(false);
 
+  useEffect(() => {
+    organizationPhonesApi
+      .getAll()
+      .then(setOrgPhones)
+      .catch(() => setOrgPhones([]));
+  }, []);
+
   const handleApplySearch = useCallback(() => {
     setAppliedSearch(searchText.trim());
   }, [searchText]);
@@ -1354,6 +1370,7 @@ export function ChatsPage() {
       assignedToMe,
       priority: priorityFilter || undefined,
       channel: channelFilter || undefined,
+      organizationPhoneId: phoneFilter || undefined,
       isHr,
       search: appliedSearch || undefined,
       searchType,
@@ -1373,7 +1390,7 @@ export function ChatsPage() {
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [activeFilter, appliedSearch, searchType, channelFilter, priorityFilter, hrFilter, canSeeHrChats, sortBy, sortOrder]);
+  }, [activeFilter, appliedSearch, searchType, channelFilter, phoneFilter, priorityFilter, hrFilter, canSeeHrChats, sortBy, sortOrder]);
 
   useLayoutEffect(() => {
     if (!shouldRestoreChatListScrollRef.current) return;
@@ -2613,6 +2630,25 @@ export function ChatsPage() {
                 </div>
               </div>
 
+              <div className={styles.sidebarTabsRow}>
+                <div className={styles.filterTabs}>
+                  {([
+                    ['', 'Все каналы'],
+                    ['whatsapp', 'WhatsApp'],
+                    ['telegram', 'Telegram'],
+                    ['website', 'Сайт'],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value || 'all'}
+                      className={`${styles.filterTab} ${channelFilter === value ? styles.filterTabActive : ''}`}
+                      onClick={() => setChannelFilter(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className={styles.sidebarControlsRow}>
                 <button
                   type="button"
@@ -2685,12 +2721,27 @@ export function ChatsPage() {
                   <select
                     className={styles.searchSelect}
                     value={channelFilter}
-                    onChange={(e) => setChannelFilter(e.target.value as '' | 'whatsapp' | 'telegram')}
+                    onChange={(e) => setChannelFilter(e.target.value as '' | ChatChannel)}
                     aria-label="Канал"
                   >
                     <option value="">Все каналы</option>
                     <option value="whatsapp">WhatsApp</option>
                     <option value="telegram">Telegram</option>
+                    <option value="website">Сайт</option>
+                  </select>
+
+                  <select
+                    className={styles.searchSelect}
+                    value={phoneFilter}
+                    onChange={(e) => setPhoneFilter(e.target.value ? Number(e.target.value) : '')}
+                    aria-label="Номер"
+                  >
+                    <option value="">Все номера</option>
+                    {orgPhones.map((phone) => (
+                      <option key={phone.id} value={phone.id}>
+                        {phone.displayName || phone.phoneJid}
+                      </option>
+                    ))}
                   </select>
 
                   <select

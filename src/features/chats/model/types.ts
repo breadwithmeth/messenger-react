@@ -44,11 +44,13 @@ export interface LastMessage {
   mediaUrl: string | null;
 }
 
+export type ChatChannel = 'whatsapp' | 'telegram' | 'website';
+
 export interface Chat {
   id: number;
   name: string;
   isHr: boolean;
-  channel: 'whatsapp' | 'telegram';
+  channel: ChatChannel;
   remoteJid: string | null;
   receivingPhoneJid: string | null;
   isGroup: boolean;

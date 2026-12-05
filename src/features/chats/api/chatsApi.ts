@@ -1,5 +1,5 @@
 import { apiClient } from '@/shared/api/client';
-import { ChatsResponse, Chat, MessagesResponse, ChatPriority, Message } from '../model/types';
+import { ChatsResponse, Chat, MessagesResponse, ChatPriority, ChatChannel, Message } from '../model/types';
 
 type MediaType = 'image' | 'document' | 'video' | 'audio';
 
@@ -100,7 +100,8 @@ export const chatsApi = {
     assignedToMe?: boolean;
     assignedUserId?: number;
     priority?: ChatPriority;
-    channel?: 'whatsapp' | 'telegram';
+    channel?: ChatChannel;
+    organizationPhoneId?: number;
     includeProfile?: boolean;
     search?: string;
     searchType?: 'message' | 'phone' | 'all';
@@ -116,6 +117,7 @@ export const chatsApi = {
     if (params?.assignedUserId !== undefined) query.append('assignedUserId', params.assignedUserId.toString());
     if (params?.priority) query.append('priority', params.priority);
     if (params?.channel) query.append('channel', params.channel);
+    if (params?.organizationPhoneId) query.append('organizationPhoneId', params.organizationPhoneId.toString());
     if (params?.includeProfile) query.append('includeProfile', 'true');
     if (params?.search) query.append('search', params.search);
     if (params?.searchType) query.append('searchType', params.searchType);
